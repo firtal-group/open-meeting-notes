@@ -13,6 +13,13 @@ It is three small pieces:
   [MLX-Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper),
 - a **notes step** that writes `notes.md` from the transcript.
 
+## Screenshots
+
+| Recorder | Settings | History |
+|:---:|:---:|:---:|
+| ![The recorder popup with source, mic, meeting name, and a start button](docs/screenshots/main.png) | ![Settings: language, model, engine power, glossary, and the notes prompt editor](docs/screenshots/settings.png) | ![History list of past meetings with status chips](docs/screenshots/history.png) |
+| Pick the tab, name the meeting, hit record. | Language, model, glossary, and the notes prompt. | Past meetings with status and notes. |
+
 ## Requirements
 
 - **macOS on Apple Silicon (M1 or newer).** Transcription uses MLX, which is
