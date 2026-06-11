@@ -1,0 +1,21 @@
+# Recordings and transcripts stay local. Never commit meeting content.
+transcripts/
+*.webm
+*.wav
+
+# Logs, OS cruft, Python bytecode
+*.log
+.DS_Store
+__pycache__/
+*.pyc
+
+# Personal glossary (names/clients). Commit glossary.example.txt instead.
+server/glossary.txt
+
+# User-edited notes prompt. Commit notes-prompt.default.md instead.
+server/notes-prompt.md
+
+# Local config + secrets. Never commit API keys.
+.env
+config/.env
+config/

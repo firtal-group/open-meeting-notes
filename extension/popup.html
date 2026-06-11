@@ -1,0 +1,322 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f5f7;
+        --card: #ffffff;
+        --border: #e6e6eb;
+        --ink: #1c1c1e;
+        --muted: #8a8a8e;
+        --blue: #2563eb;
+        --blue-press: #1d4ed8;
+        --red: #dc2626;
+        --green: #16a34a;
+        --amber: #d97706;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font-family: -apple-system, system-ui, "SF Pro Text", sans-serif;
+        width: 320px;
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+      .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; flex: 1; }
+      .brand .logo { width: 18px; height: 18px; display: block; }
+      .iconbtn {
+        width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent;
+        cursor: pointer; color: var(--muted); display: grid; place-items: center;
+      }
+      .iconbtn:hover { background: #ececf0; color: var(--ink); }
+
+      .statuspill {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 11px; color: var(--muted); margin-bottom: 12px;
+      }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+      .dot.ready { background: var(--green); }
+      .dot.sleeping { background: var(--amber); }
+      .dot.offline { background: var(--muted); }
+      .dot.rec { background: var(--red); animation: pulse 1.2s infinite; }
+      @keyframes pulse { 50% { opacity: 0.25; } }
+
+      .card {
+        display: flex; align-items: center; gap: 11px;
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 12px; padding: 11px 12px; margin-bottom: 9px;
+      }
+      .card .ic { width: 34px; height: 34px; border-radius: 9px; background: #f0f0f4; color: #50505a; display: grid; place-items: center; flex: 0 0 auto; }
+      .card .body { min-width: 0; flex: 1; }
+      .card .t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card .s { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card.input:focus-within { border-color: var(--blue); }
+      .card.input input {
+        border: 0; outline: 0; width: 100%; font-size: 13px; font-weight: 600;
+        background: transparent; color: var(--ink); padding: 1px 0;
+      }
+      .card.input input::placeholder { font-weight: 400; color: #b5b5ba; }
+      .configline {
+        display: flex; align-items: center; justify-content: center; gap: 6px;
+        font-size: 11px; color: var(--muted); margin-top: 12px;
+      }
+      .configline b { color: var(--ink); font-weight: 600; }
+
+      .primary {
+        width: 100%; padding: 12px; border: 0; border-radius: 12px;
+        font-size: 14px; font-weight: 600; cursor: pointer; color: #fff;
+        background: var(--blue); margin-top: 3px;
+      }
+      .primary:hover { background: var(--blue-press); }
+      .primary.stop { background: var(--red); }
+      .primary:disabled { opacity: 0.5; cursor: default; }
+
+      .result { font-size: 11.5px; margin-top: 10px; padding: 9px 11px; border-radius: 10px; display: none; line-height: 1.4; }
+      .result.ok { background: #e7f6ec; color: #137a39; }
+      .result.warn { background: #fdf3e3; color: #9a5a00; }
+      .result.info { background: #eef2ff; color: #3538cd; }
+      .hint { font-size: 11px; color: var(--muted); margin-top: 9px; line-height: 1.45; }
+
+      /* settings view */
+      .srow { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--border); }
+      .srow:last-of-type { border-bottom: 0; }
+      .srow .body { flex: 1; }
+      .srow .t { font-size: 13px; font-weight: 600; }
+      .srow .s { font-size: 11px; color: var(--muted); margin-top: 1px; }
+      select {
+        font-size: 13px; border: 1px solid var(--border); border-radius: 8px;
+        padding: 5px 8px; background: var(--card); color: var(--ink);
+      }
+      .pwrbtn {
+        font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+        border-radius: 8px; padding: 6px 12px; cursor: pointer; background: var(--card); color: var(--ink);
+      }
+      .pwrbtn:hover { background: #f0f0f4; }
+      .pwrbtn:disabled { opacity: 0.5; cursor: default; }
+
+      /* glossary editor */
+      .srow.block { display: block; }
+      .addrow { display: flex; gap: 8px; margin: 10px 0 9px; }
+      .addrow input {
+        flex: 1; border: 1px solid var(--border); border-radius: 8px;
+        padding: 6px 9px; font-size: 13px; background: var(--card); color: var(--ink);
+      }
+      .addrow input:focus { outline: 0; border-color: var(--blue); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 5px; background: #f0f0f4;
+        border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 12px;
+      }
+      .chip button {
+        border: 0; background: #d8d8de; color: #555; width: 16px; height: 16px;
+        border-radius: 50%; cursor: pointer; font-size: 11px; line-height: 1;
+        display: grid; place-items: center; padding: 0;
+      }
+      .chip button:hover { background: var(--red); color: #fff; }
+
+      /* history view */
+      .scroll { max-height: 360px; overflow-y: auto; }
+      .histitem {
+        display: flex; align-items: center; gap: 10px;
+        padding: 11px 2px; border-bottom: 1px solid var(--border);
+      }
+      .histitem:last-child { border-bottom: 0; }
+      .histitem .body { flex: 1; min-width: 0; }
+      .histitem .t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .histitem .s { font-size: 11px; color: var(--muted); margin-top: 1px; }
+      .statuschip { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
+      .chip-transcribing { background: #fdf3e3; color: var(--amber); animation: pulse 1.2s infinite; }
+      .chip-done { background: #e7f6ec; color: var(--green); }
+      .chip-failed { background: #fdecec; color: var(--red); }
+      .chip-pending { background: #eee; color: var(--muted); }
+      .notesbadge { font-size: 10px; color: var(--green); margin-left: 6px; }
+      .empty { font-size: 12px; color: var(--muted); padding: 16px 2px; text-align: center; }
+
+      /* notes-prompt editor + detail view */
+      textarea {
+        width: 100%; box-sizing: border-box; border: 1px solid var(--border);
+        border-radius: 8px; padding: 8px 9px; font-size: 12px; font-family: inherit;
+        line-height: 1.4; color: var(--ink); background: var(--card); resize: vertical; margin: 9px 0;
+      }
+      textarea:focus { outline: 0; border-color: var(--blue); }
+      .detailblock { margin-bottom: 12px; }
+      .detailhdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+      .detailhdr .t { font-size: 13px; font-weight: 600; }
+      .detailtext {
+        font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word;
+        background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+        padding: 9px 10px; color: var(--ink);
+      }
+      .detailtext.scroll { max-height: 200px; overflow-y: auto; }
+      .detailtext.muted { color: var(--muted); }
+
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <!-- ===================== MAIN ===================== -->
+    <div id="main">
+      <div class="topbar">
+        <div class="brand"><img class="logo" src="icon48.png" alt="" /> Meeting Notes</div>
+        <button id="historyBtn" class="iconbtn" title="History">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </button>
+        <button id="gearBtn" class="iconbtn" title="Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+
+      <div class="statuspill"><span id="statusDot" class="dot"></span><span id="statusText">Checking…</span></div>
+
+      <div class="card">
+        <div class="ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </div>
+        <div class="body">
+          <div class="t">Tab audio + your mic</div>
+          <div class="s" id="sourceSub">Current tab</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+        </div>
+        <div class="body">
+          <div class="t" id="micLabel">Default microphone</div>
+          <div class="s">Microphone</div>
+        </div>
+      </div>
+
+      <div class="card input">
+        <div class="ic">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </div>
+        <div class="body">
+          <div class="s">Meeting name · tap to edit</div>
+          <input type="text" id="title" placeholder="Type a meeting name" />
+        </div>
+      </div>
+
+      <button id="startBtn" class="primary">Start recording</button>
+
+      <div id="result" class="result"></div>
+      <div class="hint" id="hint"></div>
+
+      <div class="configline">
+        <span>Language: <b id="langInfo">English</b></span>
+        <span>·</span>
+        <span>change in settings</span>
+      </div>
+    </div>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <div id="settings" class="hidden">
+      <div class="topbar">
+        <button id="backBtn" class="iconbtn" title="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="brand">Settings</div>
+      </div>
+
+      <div class="srow">
+        <div class="body">
+          <div class="t">Language</div>
+          <div class="s">Transcription language</div>
+        </div>
+        <select id="langSel">
+          <option value="en">English</option>
+          <option value="da">Dansk</option>
+          <option value="">Auto-detect</option>
+        </select>
+      </div>
+
+      <div class="srow">
+        <div class="body">
+          <div class="t">Model</div>
+          <div class="s" id="modelName">—</div>
+        </div>
+      </div>
+
+      <div class="srow">
+        <div class="body">
+          <div class="t">Transcription engine</div>
+          <div class="s" id="engineState">—</div>
+        </div>
+        <button id="powerBtn" class="pwrbtn">—</button>
+      </div>
+
+      <div class="srow">
+        <div class="body">
+          <div class="t">Auto-sleep</div>
+          <div class="s" id="idleNote">Frees memory after idle</div>
+        </div>
+      </div>
+
+      <div class="hint">The server frees the ~2-3 GB model from memory when sleeping. The GPU is only used while transcribing.</div>
+
+      <div class="srow block">
+        <div class="t">Glossary</div>
+        <div class="s">Names and terms to spell correctly in transcripts</div>
+        <div class="addrow">
+          <input type="text" id="glossaryInput" placeholder="Add a name or term" />
+          <button id="glossaryAddBtn" class="pwrbtn">Add</button>
+        </div>
+        <div id="glossaryChips" class="chips"></div>
+      </div>
+
+      <div class="srow block">
+        <div class="t">Notes prompt</div>
+        <div class="s">Instructions /meeting-notes follows to write the notes</div>
+        <textarea id="notesPrompt" rows="7" placeholder="Loading…"></textarea>
+        <div class="addrow" style="margin: 0;">
+          <button id="notesPromptSave" class="pwrbtn">Save</button>
+          <button id="notesPromptReset" class="pwrbtn">Reset to default</button>
+          <span id="notesPromptStatus" class="s" style="align-self: center;"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== HISTORY ===================== -->
+    <div id="history" class="hidden">
+      <div class="topbar">
+        <button id="histBackBtn" class="iconbtn" title="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="brand">History</div>
+      </div>
+      <div id="historyList" class="scroll"></div>
+    </div>
+
+    <!-- ===================== DETAIL ===================== -->
+    <div id="detail" class="hidden">
+      <div class="topbar">
+        <button id="detailBackBtn" class="iconbtn" title="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="brand" id="detailTitle">Meeting</div>
+      </div>
+      <div class="statuspill"><span id="detailMeta"></span></div>
+
+      <div class="detailblock">
+        <div class="detailhdr"><span class="t">Notes</span><button id="copyNotesBtn" class="pwrbtn">Copy</button></div>
+        <div id="detailNotes" class="detailtext scroll"></div>
+      </div>
+
+      <div class="detailblock">
+        <div class="detailhdr"><span class="t">Transcript</span><button id="copyTranscriptBtn" class="pwrbtn">Copy</button></div>
+        <div id="detailTranscript" class="detailtext scroll"></div>
+      </div>
+
+      <button id="deleteMeetingBtn" class="primary stop">Delete meeting</button>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

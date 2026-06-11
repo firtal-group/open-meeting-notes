@@ -1,0 +1,18 @@
+# Glossary for transcription biasing.
+# Copy this file to glossary.txt and add your own names/terms.
+#
+# One name or term per line. Lines starting with # are ignored.
+# These are fed to Whisper as a hint so it spells your recurring people,
+# companies, products and jargon correctly instead of guessing.
+# Keep the list focused (it shares a ~224-token budget with the meeting
+# title and attendees) — prioritise names Whisper tends to mishear.
+
+# People (colleagues)
+# Firstname Lastname
+
+# Clients / companies
+# Acme A/S
+
+# Products / projects / tools
+# GA4
+# Shopify

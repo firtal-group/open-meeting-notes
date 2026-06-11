@@ -1,0 +1,50 @@
+# open-meeting-notes configuration (example)
+#
+# These are environment variables read by server/transcribe_server.py. The
+# installer (scripts/setup.sh) writes the non-secret ones into a gitignored
+# config/.env and, for the always-on service, into the LaunchAgent plist.
+#
+# API keys are read from the environment ONLY. Never commit them to this repo.
+
+# --- transcription ----------------------------------------------------------
+
+# HF repo for the MLX Whisper model.
+#   large-v3 (most accurate):  mlx-community/whisper-large-v3-mlx
+#   turbo (faster, lighter):   mlx-community/whisper-large-v3-turbo
+MEETING_NOTES_MODEL=mlx-community/whisper-large-v3-mlx
+
+# Default transcription language code (e.g. en, da, de, es). Empty = auto-detect.
+# Per-recording override comes from the extension's language selector.
+MEETING_NOTES_LANG=en
+
+# Transcription backend. Only "mlx" (Apple Silicon) is implemented today; the
+# seam is here so a cross-platform engine can be added later.
+MEETING_NOTES_ENGINE=mlx
+
+# Server port and output dir.
+MEETING_NOTES_PORT=8765
+# MEETING_NOTES_OUT=/absolute/path/to/transcripts   # default: ../transcripts
+
+# Seconds idle before the Whisper model auto-unloads from RAM (0 = never).
+MEETING_NOTES_IDLE=600
+
+# --- notes generation -------------------------------------------------------
+
+# How notes.md gets written:
+#   claude-code | codex  -> no server-side notes; the agent command writes them
+#   ollama               -> fully local, via a running Ollama server
+#   anthropic            -> Anthropic Messages API (needs ANTHROPIC_API_KEY)
+#   openai               -> OpenAI-compatible Chat Completions (needs OPENAI_API_KEY)
+MEETING_NOTES_NOTES_PROVIDER=claude-code
+
+# Model id for the chosen notes provider. Provider defaults if unset:
+#   ollama -> llama3.1   anthropic -> claude-sonnet-4-5   openai -> gpt-4o-mini
+# MEETING_NOTES_NOTES_MODEL=llama3.1
+
+# Base URL for an OpenAI-compatible endpoint (or a custom Ollama host).
+#   openai default: https://api.openai.com    ollama default: http://localhost:11434
+# MEETING_NOTES_NOTES_BASE_URL=https://api.openai.com
+
+# --- API keys (environment only, never in the repo) -------------------------
+# export ANTHROPIC_API_KEY=...
+# export OPENAI_API_KEY=...
