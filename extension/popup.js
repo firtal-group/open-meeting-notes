@@ -376,9 +376,10 @@ async function render() {
   const uploaded = up?.ok ? folderName(up.folder) : null;
 
   // 1. live recording / uploading
-  if (recording) return phase("rec", "Recording…", null);
+  if (recording) return phase("rec", "Recording…", "info",
+    "Recording. You can switch tabs freely. Just keep the meeting tab open.");
   if (uploading) return phase("rec", "Uploading recording…", "info",
-    "Saving your recording to the server…");
+    "Saving to the server. Safe to switch tabs or close this window, it continues in the background.");
 
   // 2. server was offline at upload time → fell back to a download
   if (up?.fallback) {
@@ -389,7 +390,7 @@ async function render() {
   // 3. a transcription is running on the server
   if (srv?.transcribing) {
     return phase("sleeping", `Transcribing… ${fmtElapsed(srv.elapsed_sec)}`, "info",
-      "Transcribing your meeting in the background. You can close this window.");
+      "Transcribing in the background. Safe to switch tabs, close this, or start another meeting.");
   }
 
   // 4. our just-uploaded recording has finished transcribing
@@ -403,7 +404,8 @@ async function render() {
 
   // 5. uploaded, but the background job hasn't flipped to "transcribing" yet
   if (uploaded) {
-    return phase("sleeping", "Transcribing…", "info", "Starting transcription…");
+    return phase("sleeping", "Transcribing…", "info",
+      "Starting transcription. Safe to switch tabs or close this window.");
   }
 
   // 6. reopened later and a job finished we haven't surfaced yet

@@ -166,16 +166,39 @@ function isMeetingUrl(url) {
   return false;
 }
 
+// nudged maps tabId -> the meeting URL we last nudged for, so we nudge once per
+// meeting but re-arm when the tab leaves the meeting (or a new meeting starts).
+async function getNudged() {
+  return (await chrome.storage.session.get("nudged")).nudged || {};
+}
+
 async function maybeNudge(tab) {
-  if (!tab || !isMeetingUrl(tab.url)) return;
+  if (!tab || tab.id == null) return;
+  const nudged = await getNudged();
+
+  // Not in a meeting: re-arm this tab so the next meeting nudges again.
+  if (!isMeetingUrl(tab.url)) {
+    if (nudged[tab.id] !== undefined) {
+      delete nudged[tab.id];
+      await chrome.storage.session.set({ nudged });
+    }
+    return;
+  }
+
   const { recState } = await chrome.storage.local.get("recState");
   if (recState?.recording) return; // already recording
-  const key = "nudge:" + tab.id + ":" + tab.url;
-  const seen = (await chrome.storage.session.get("nudged")).nudged || {};
-  if (seen[key]) return;
-  seen[key] = Date.now();
-  await chrome.storage.session.set({ nudged: seen });
+  if (nudged[tab.id] === tab.url) return; // already nudged for this meeting
+
+  nudged[tab.id] = tab.url;
+  await chrome.storage.session.set({ nudged });
   notify("nudge-" + tab.id, "You're in a meeting", "Open Meeting Notes to record this call.");
+}
+
+// Catch meeting tabs that were already open when the worker (re)starts.
+async function scanOpenTabs() {
+  try {
+    for (const tab of await chrome.tabs.query({})) maybeNudge(tab);
+  } catch (_) {}
 }
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
@@ -186,3 +209,12 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
     maybeNudge(await chrome.tabs.get(tabId));
   } catch (_) {}
 });
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const nudged = await getNudged();
+  if (nudged[tabId] !== undefined) {
+    delete nudged[tabId];
+    await chrome.storage.session.set({ nudged });
+  }
+});
+chrome.runtime.onStartup.addListener(scanOpenTabs);
+chrome.runtime.onInstalled.addListener(scanOpenTabs);
