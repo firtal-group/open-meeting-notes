@@ -30,8 +30,12 @@ It is three small pieces:
 
 ## Easiest install (double-click)
 
-Double-click **`Install.command`** (first time: right-click → Open to clear the
-macOS security prompt). It installs `uv` + `ffmpeg`, sets up the always-on server
+Double-click **`Install.command`**. The first time, macOS Gatekeeper blocks the
+unsigned script — click **Done**, then open **System Settings → Privacy & Security**,
+scroll to the `Install.command` message and click **Open Anyway**, and run it again.
+(On macOS 15+ the old right-click → Open bypass no longer works.) For a signed,
+no-prompt installer the package would need Apple notarization.
+It installs `uv` + `ffmpeg`, sets up the always-on server
 (Danish by default), opens `chrome://extensions`, and shows the 3 remaining clicks
 to load the extension. Chrome blocks installing extensions outside the Web Store,
 so those 3 clicks (Developer mode → Load unpacked → pick `extension/`) can't be
