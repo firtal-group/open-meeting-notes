@@ -28,6 +28,15 @@ It is three small pieces:
   [MLX-Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper),
 - a **notes step** that writes `notes.md` from the transcript.
 
+## Easiest install (double-click)
+
+Double-click **`Install.command`** (first time: right-click → Open to clear the
+macOS security prompt). It installs `uv` + `ffmpeg`, sets up the always-on server
+(Danish by default), opens `chrome://extensions`, and shows the 3 remaining clicks
+to load the extension. Chrome blocks installing extensions outside the Web Store,
+so those 3 clicks (Developer mode → Load unpacked → pick `extension/`) can't be
+automated — everything else is done for you.
+
 ## Screenshots
 
 | Recorder | Settings | History |
