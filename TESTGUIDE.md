@@ -69,17 +69,15 @@ Kræver et iCal-feed (fanger fysiske møder, fordi de ligger i kalenderen):
 
 ✅ Består hvis: pop-up'en kommer automatisk når kalenderaftalen starter.
 
-## 5. Bedre dansk med "hviske"-modellen (valgfrit, men anbefalet)
+## 5. "hviske"-modellen — EKSPERIMENTEL (brug ikke endnu)
 
-Standard er large-v3 med dansk slået til (allerede et løft). For bedste dansk,
-konvertér den dansk-trænede model én gang:
+Standard er **large-v3 med dansk** slået til, og den transskriberer dansk meget
+præcist (testet: rammer fx "lagerstyring" korrekt). Det er den anbefalede model.
 
-```bash
-scripts/convert-danish-model.sh          # henter + konverterer syvai/hviske-v3 til MLX
-scripts/setup.sh --lang da --whisper hviske
-```
-
-Optag et kort dansk møde igen og sammenlign kvaliteten.
+Repoet indeholder også en converter til den dansk-trænede `hviske`-model, men
+**MLX-konverteringen er ikke valideret endnu** — den aktuelle udgave giver forkert
+output. Brug derfor `large-v3` indtil videre. (Converteren ligger i
+`scripts/hf_whisper_to_mlx.py` til videre arbejde.)
 
 ## 6. Slå automatisk pop-up fra/til
 

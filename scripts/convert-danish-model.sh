@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 #
+# EXPERIMENTAL — the HF->MLX conversion below currently produces INCORRECT
+# transcription output (hallucinations). Do not rely on the result yet; use the
+# default large-v3 model for Danish. Kept for future work on a correct mapping.
+#
 # Convert a Danish-finetuned Whisper model to MLX format for local transcription.
 #
 # The default upstream Whisper (large-v3) already transcribes Danish reasonably
@@ -40,11 +44,14 @@ command -v uv >/dev/null || { echo "ERROR: 'uv' not found (brew install uv)." >&
 echo "Converting $HF_REPO -> $OUT_DIR (MLX)"
 mkdir -p "$(dirname "$OUT_DIR")"
 
-# mlx_whisper ships a converter. Run it through uv so we don't need a venv.
-uv run --with mlx-whisper python -m mlx_whisper.convert \
-  --torch-name-or-path "$HF_REPO" \
-  --mlx-path "$OUT_DIR" \
-  $QUANTIZE
+# hviske ships in Hugging Face Transformers format, which the mlx-examples
+# converter does NOT accept (it only takes OpenAI-format checkpoints). We use
+# our own HF->MLX remapper, run through uv so no venv is needed.
+DTYPE="float16"
+[[ -n "$QUANTIZE" ]] && DTYPE="float16"  # quantization not yet wired; keep fp16
+uv run --with transformers --with torch --with safetensors --with mlx \
+       --with mlx-whisper --with numpy \
+  python "$SCRIPT_DIR/hf_whisper_to_mlx.py" "$HF_REPO" "$OUT_DIR" --dtype "$DTYPE"
 
 echo
 echo "Done. Use it by setting:"

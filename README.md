@@ -12,8 +12,10 @@ cloud model, or inside your coding agent.
 >   the notification starts recording.
 > - **Manual start of a physical meeting** (microphone-only) from the popup — no
 >   meeting tab needed.
-> - **Danish first**: default language is `da`, with a Danish biasing prompt and an
->   optional Danish-finetuned ("hviske") Whisper model for the best accuracy.
+> - **Danish first**: default language is `da`, with a Danish biasing prompt and a
+>   glossary for company terms. (`large-v3` already transcribes Danish very well;
+>   a Danish-finetuned "hviske" model is included as an **experimental** converter
+>   but is not yet validated — see below.)
 > - A toggle to turn the automatic prompts off.
 >
 > See **[TESTGUIDE.md](TESTGUIDE.md)** for a 10-minute end-to-end test on a Mac.
@@ -80,8 +82,9 @@ manual steps at the end.
   transcript is ready. With `claude-code`/`codex`, you run a command afterward (this
   also lets the agent enrich attendees from your calendar).
 - **Language** — default transcription language (defaults to `da`), or auto-detect.
-- **Whisper model** — `large-v3` (most accurate), `turbo` (faster, lighter), or
-  `hviske` (Danish-finetuned; convert once with `scripts/convert-danish-model.sh`).
+- **Whisper model** — `large-v3` (most accurate, **recommended for Danish**) or
+  `turbo` (faster, lighter). An experimental `hviske` (Danish-finetuned) converter
+  exists but its MLX conversion is **not yet validated** — stick with `large-v3`.
 - **Calendar feed** (optional) — an iCal/ICS URL so physical meetings trigger the
   record pop-up. Pass `--calendar <ics-url>` to `setup.sh`.
 - **Always-on service** — install a `launchd` agent so the server is always running,

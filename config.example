@@ -11,9 +11,10 @@
 # HF repo for the MLX Whisper model.
 #   large-v3 (most accurate):  mlx-community/whisper-large-v3-mlx
 #   turbo (faster, lighter):   mlx-community/whisper-large-v3-turbo
-# For the best DANISH accuracy, convert a Danish-finetuned Whisper to MLX once
-# with scripts/convert-danish-model.sh and point this at the local output dir:
-#   MEETING_NOTES_MODEL=/absolute/path/to/models/hviske-v3-mlx
+# large-v3 transcribes Danish very well and is the recommended model.
+# (An experimental Danish-finetuned "hviske" converter exists in
+# scripts/hf_whisper_to_mlx.py, but its MLX output is NOT yet validated —
+# do not use it as the default yet.)
 MEETING_NOTES_MODEL=mlx-community/whisper-large-v3-mlx
 
 # Default transcription language code (e.g. da, en, de, es). Empty = auto-detect.
