@@ -20,36 +20,41 @@ async function start(streamId, m) {
   meta = m || {};
   chunks = [];
 
-  try {
-    tabStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        mandatory: {
-          chromeMediaSource: "tab",
-          chromeMediaSourceId: streamId,
-        },
-      },
-    });
+  // streamId set  -> online meeting: mix tab audio + mic.
+  // streamId null -> physical meeting: record the microphone only (no tab).
+  const micOnly = !streamId;
 
-    // If the captured tab closes or navigates, its audio track ends — finalize
-    // so the recording up to that point is still saved.
-    const tabTrack = tabStream.getAudioTracks()[0];
-    if (tabTrack) tabTrack.addEventListener("ended", () => stop());
+  try {
+    audioCtx = new AudioContext();
+    const dest = audioCtx.createMediaStreamDestination();
+
+    if (!micOnly) {
+      tabStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          mandatory: {
+            chromeMediaSource: "tab",
+            chromeMediaSourceId: streamId,
+          },
+        },
+      });
+
+      // If the captured tab closes or navigates, its audio track ends —
+      // finalize so the recording up to that point is still saved.
+      const tabTrack = tabStream.getAudioTracks()[0];
+      if (tabTrack) tabTrack.addEventListener("ended", () => stop());
+
+      const tabSrc = audioCtx.createMediaStreamSource(tabStream);
+      tabSrc.connect(dest);
+      // tabCapture mutes the tab's own playback; route tab audio back to the
+      // speakers so the meeting is still audible while recording.
+      tabSrc.connect(audioCtx.destination);
+    }
 
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true },
     });
-
-    audioCtx = new AudioContext();
-    const dest = audioCtx.createMediaStreamDestination();
-
-    const tabSrc = audioCtx.createMediaStreamSource(tabStream);
     const micSrc = audioCtx.createMediaStreamSource(micStream);
-    tabSrc.connect(dest);
     micSrc.connect(dest);
-
-    // tabCapture mutes the tab's own playback; route tab audio back to the
-    // speakers so the meeting is still audible while recording.
-    tabSrc.connect(audioCtx.destination);
 
     recorder = new MediaRecorder(dest.stream, { mimeType: "audio/webm" });
     recorder.ondataavailable = (e) => {

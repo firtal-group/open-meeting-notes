@@ -19,3 +19,6 @@ server/notes-prompt.md
 .env
 config/.env
 config/
+
+# Converted/downloaded Whisper models (e.g. the Danish "hviske" MLX model).
+models/

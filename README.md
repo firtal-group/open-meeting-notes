@@ -1,9 +1,22 @@
 # open-meeting-notes
 
-Record any browser meeting (Google Meet, Microsoft Teams), transcribe it **locally**
-on your Mac, and turn the transcript into structured notes. Audio never leaves your
-machine for transcription. Notes can be generated fully locally too, or by a cloud
-model, or inside your coding agent.
+Record any meeting — online **or** physical — transcribe it **locally** on your Mac
+(Danish-first), and turn the transcript into structured notes. Audio never leaves
+your machine for transcription. Notes can be generated fully locally too, or by a
+cloud model, or inside your coding agent.
+
+> **This fork (Firtal) adds:**
+> - **Automatic pop-up** asking *"Skal jeg optage dette møde?"* when a meeting
+>   starts — for **online** meetings (Google Meet / Teams / Zoom web, detected from
+>   the tab) and **physical** meetings (detected from your calendar). One click in
+>   the notification starts recording.
+> - **Manual start of a physical meeting** (microphone-only) from the popup — no
+>   meeting tab needed.
+> - **Danish first**: default language is `da`, with a Danish biasing prompt and an
+>   optional Danish-finetuned ("hviske") Whisper model for the best accuracy.
+> - A toggle to turn the automatic prompts off.
+>
+> See **[TESTGUIDE.md](TESTGUIDE.md)** for a 10-minute end-to-end test on a Mac.
 
 It is three small pieces:
 
@@ -66,8 +79,11 @@ manual steps at the end.
   With `ollama`/`anthropic`/`openai`, notes are written automatically as soon as the
   transcript is ready. With `claude-code`/`codex`, you run a command afterward (this
   also lets the agent enrich attendees from your calendar).
-- **Language** — default transcription language (e.g. `en`, `da`), or auto-detect.
-- **Whisper model** — `large-v3` (most accurate) or `turbo` (faster, lighter).
+- **Language** — default transcription language (defaults to `da`), or auto-detect.
+- **Whisper model** — `large-v3` (most accurate), `turbo` (faster, lighter), or
+  `hviske` (Danish-finetuned; convert once with `scripts/convert-danish-model.sh`).
+- **Calendar feed** (optional) — an iCal/ICS URL so physical meetings trigger the
+  record pop-up. Pass `--calendar <ics-url>` to `setup.sh`.
 - **Always-on service** — install a `launchd` agent so the server is always running,
   or start it manually when you need it.
 

@@ -15,10 +15,11 @@
 # Usage:
 #   scripts/setup.sh [options]
 #     --provider <claude-code|codex|ollama|anthropic|openai>   (default claude-code)
-#     --lang <code>            transcription language        (default en)
-#     --whisper <large-v3|turbo|HF-repo>  whisper model      (default large-v3)
+#     --lang <code>            transcription language        (default da)
+#     --whisper <large-v3|turbo|hviske|HF-repo|path>  whisper model  (default large-v3)
 #     --notes-model <id>       notes model for the provider  (provider default)
 #     --notes-base-url <url>   OpenAI-compatible base URL     (optional)
+#     --calendar <ics-url>     iCal feed for physical-meeting prompts (optional)
 #     --port <n>               server port                    (default 8765)
 #     --service <yes|no>       install the always-on LaunchAgent (default yes)
 #
@@ -26,10 +27,11 @@ set -euo pipefail
 
 # --- defaults ---------------------------------------------------------------
 PROVIDER="claude-code"
-LANG_CODE="en"
+LANG_CODE="da"
 WHISPER="large-v3"
 NOTES_MODEL=""
 NOTES_BASE_URL=""
+CALENDAR_ICS=""
 PORT="8765"
 SERVICE="yes"
 
@@ -40,6 +42,7 @@ while [[ $# -gt 0 ]]; do
     --whisper) WHISPER="$2"; shift 2 ;;
     --notes-model) NOTES_MODEL="$2"; shift 2 ;;
     --notes-base-url) NOTES_BASE_URL="$2"; shift 2 ;;
+    --calendar) CALENDAR_ICS="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
     --service) SERVICE="$2"; shift 2 ;;
     -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -75,12 +78,21 @@ if [[ -z "$FFMPEG_PATH" ]]; then
   exit 1
 fi
 
-# Whisper model: friendly name -> MLX HF repo (or pass a full repo through).
+# Whisper model: friendly name -> MLX HF repo (or pass a full repo/path through).
+# "hviske" is the Danish-finetuned model; it must be converted to MLX once with
+# scripts/convert-danish-model.sh, which writes it to models/hviske-v3-mlx.
 case "$WHISPER" in
   large-v3) WHISPER_MODEL="mlx-community/whisper-large-v3-mlx" ;;
   turbo)    WHISPER_MODEL="mlx-community/whisper-large-v3-turbo" ;;
+  hviske)   WHISPER_MODEL="$REPO_DIR/models/hviske-v3-mlx" ;;
   *)        WHISPER_MODEL="$WHISPER" ;;
 esac
+
+if [[ "$WHISPER" == "hviske" && ! -d "$WHISPER_MODEL" ]]; then
+  echo "WARNING: Danish model not found at $WHISPER_MODEL." >&2
+  echo "         Run scripts/convert-danish-model.sh first, or it will fall back" >&2
+  echo "         to downloading at first use." >&2
+fi
 
 # PATH dirs for launchd: dirs of uv + ffmpeg plus the system defaults.
 PATH_DIRS="$(dirname "$UV_PATH"):$(dirname "$FFMPEG_PATH"):/usr/bin:/bin:/usr/sbin:/sbin"
@@ -94,6 +106,7 @@ echo "  ffmpeg:      $FFMPEG_PATH"
 echo "  provider:    $PROVIDER"
 echo "  language:    $LANG_CODE"
 echo "  whisper:     $WHISPER_MODEL"
+echo "  calendar:    ${CALENDAR_ICS:-(none)}"
 echo "  port:        $PORT"
 echo "  service:     $SERVICE"
 
@@ -110,6 +123,7 @@ ENV_FILE="$REPO_DIR/config/.env"
   echo "MEETING_NOTES_NOTES_PROVIDER=$PROVIDER"
   [[ -n "$NOTES_MODEL" ]] && echo "MEETING_NOTES_NOTES_MODEL=$NOTES_MODEL"
   [[ -n "$NOTES_BASE_URL" ]] && echo "MEETING_NOTES_NOTES_BASE_URL=$NOTES_BASE_URL"
+  [[ -n "$CALENDAR_ICS" ]] && echo "MEETING_NOTES_CALENDAR_ICS=$CALENDAR_ICS"
 } > "$ENV_FILE"
 echo "  wrote:       $ENV_FILE"
 
@@ -125,6 +139,7 @@ render_plist() {
   OMN_PROVIDER="$PROVIDER" \
   OMN_NOTES_MODEL="$NOTES_MODEL" \
   OMN_NOTES_BASE_URL="$NOTES_BASE_URL" \
+  OMN_CALENDAR_ICS="$CALENDAR_ICS" \
   OMN_UV="$UV_PATH" \
   OMN_SCRIPT="$SERVER_SCRIPT" \
   OMN_WORKDIR="$REPO_DIR" \
@@ -144,6 +159,8 @@ if os.environ.get("OMN_NOTES_MODEL"):
     env["MEETING_NOTES_NOTES_MODEL"] = os.environ["OMN_NOTES_MODEL"]
 if os.environ.get("OMN_NOTES_BASE_URL"):
     env["MEETING_NOTES_NOTES_BASE_URL"] = os.environ["OMN_NOTES_BASE_URL"]
+if os.environ.get("OMN_CALENDAR_ICS"):
+    env["MEETING_NOTES_CALENDAR_ICS"] = os.environ["OMN_CALENDAR_ICS"]
 
 provider = os.environ["OMN_PROVIDER"]
 if provider == "anthropic" and os.environ.get("ANTHROPIC_API_KEY"):
@@ -191,6 +208,7 @@ else
   ENV_EXPORTS="MEETING_NOTES_MODEL='$WHISPER_MODEL' MEETING_NOTES_LANG='$LANG_CODE' MEETING_NOTES_PORT='$PORT' MEETING_NOTES_NOTES_PROVIDER='$PROVIDER'"
   [[ -n "$NOTES_MODEL" ]] && ENV_EXPORTS="$ENV_EXPORTS MEETING_NOTES_NOTES_MODEL='$NOTES_MODEL'"
   [[ -n "$NOTES_BASE_URL" ]] && ENV_EXPORTS="$ENV_EXPORTS MEETING_NOTES_NOTES_BASE_URL='$NOTES_BASE_URL'"
+  [[ -n "$CALENDAR_ICS" ]] && ENV_EXPORTS="$ENV_EXPORTS MEETING_NOTES_CALENDAR_ICS='$CALENDAR_ICS'"
   echo "  $ENV_EXPORTS \\"
   if [[ "$PROVIDER" == "anthropic" ]]; then
     echo "  ANTHROPIC_API_KEY=\$ANTHROPIC_API_KEY \\"

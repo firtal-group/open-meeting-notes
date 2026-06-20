@@ -6,6 +6,8 @@
 #   "uvicorn",
 #   "python-multipart",
 #   "mlx-whisper",
+#   "icalendar",
+#   "recurring-ical-events",
 # ]
 # ///
 """
@@ -38,13 +40,21 @@ Endpoints:
     POST /ingest   accept a recording, transcribe, write the transcript folder
 
 Env overrides:
-    MEETING_NOTES_MODEL   HF repo for the MLX model (default whisper-large-v3)
-    MEETING_NOTES_LANG    default language code (default "en"); per-request
+    MEETING_NOTES_MODEL   HF repo for the MLX model (default whisper-large-v3).
+                          For better Danish, point this at a Danish-finetuned
+                          MLX Whisper model (see scripts/convert-danish-model.sh).
+    MEETING_NOTES_LANG    default language code (default "da"); per-request
                           override via the "lang" field in the meta JSON
     MEETING_NOTES_ENGINE  transcription backend (default "mlx")
     MEETING_NOTES_PORT    port (default 8765)
     MEETING_NOTES_OUT     transcripts dir (default ../transcripts next to this)
     MEETING_NOTES_IDLE    seconds idle before the model auto-unloads (default 600)
+    MEETING_NOTES_CALENDAR_ICS  comma-separated iCal/ICS feed URL(s). When set,
+                          GET /calendar/now reports the meeting happening right
+                          now so the extension can prompt to record physical
+                          meetings. Empty = calendar prompting disabled.
+    MEETING_NOTES_CALENDAR_LEAD  seconds before an event's start that it already
+                          counts as "now" (default 120).
 
 Notes generation (optional, server-side):
     MEETING_NOTES_NOTES_PROVIDER  claude-code | codex | ollama | anthropic | openai
@@ -67,7 +77,7 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, FastAPI, File, Form, UploadFile
@@ -79,10 +89,18 @@ import uvicorn
 # --- config -----------------------------------------------------------------
 
 MODEL = os.environ.get("MEETING_NOTES_MODEL", "mlx-community/whisper-large-v3-mlx")
-DEFAULT_LANG = os.environ.get("MEETING_NOTES_LANG", "en")
+DEFAULT_LANG = os.environ.get("MEETING_NOTES_LANG", "da")
 ENGINE = os.environ.get("MEETING_NOTES_ENGINE", "mlx")
 PORT = int(os.environ.get("MEETING_NOTES_PORT", "8765"))
 IDLE_TIMEOUT = int(os.environ.get("MEETING_NOTES_IDLE", "600"))
+
+# Calendar feeds (iCal/ICS URLs) for prompting on physical meetings.
+CALENDAR_ICS = [
+    u.strip()
+    for u in os.environ.get("MEETING_NOTES_CALENDAR_ICS", "").split(",")
+    if u.strip()
+]
+CALENDAR_LEAD = int(os.environ.get("MEETING_NOTES_CALENDAR_LEAD", "120"))
 
 _DEFAULT_OUT = Path(__file__).resolve().parent.parent / "transcripts"
 OUT_DIR = Path(os.environ.get("MEETING_NOTES_OUT", str(_DEFAULT_OUT)))
@@ -321,6 +339,10 @@ def build_prompt(meta_obj: dict) -> str | None:
     """Whisper initial_prompt to bias proper nouns: persistent glossary +
     this meeting's title + any known attendees. Capped (~224-token limit)."""
     parts = []
+    # A short Danish seed nudges Whisper toward Danish spelling/punctuation,
+    # which noticeably improves output for Danish meetings.
+    if (meta_obj.get("lang") or DEFAULT_LANG).strip().lower() == "da":
+        parts.append("Dette er et møde på dansk.")
     glossary = load_glossary()
     if glossary:
         parts.append(f"Names and terms: {glossary}.")
@@ -332,6 +354,95 @@ def build_prompt(meta_obj: dict) -> str | None:
         parts.append(f"Attendees: {', '.join(attendees)}.")
     prompt = " ".join(parts).strip()
     return prompt[:700] if prompt else None
+
+
+# --- calendar (physical meeting detection) ----------------------------------
+
+# Cache the fetched ICS text per URL so we don't re-download every minute when
+# the extension polls /calendar/now.
+_cal_lock = threading.Lock()
+_cal_cache: dict[str, tuple[float, str]] = {}  # url -> (fetched_at, ics_text)
+_CAL_TTL = 300  # seconds
+
+
+def _fetch_ics(url: str) -> str | None:
+    now = time.time()
+    with _cal_lock:
+        cached = _cal_cache.get(url)
+        if cached and (now - cached[0]) < _CAL_TTL:
+            return cached[1]
+    try:
+        # Google/Outlook ICS feeds are https webcal-style URLs.
+        req = urllib.request.Request(url, headers={"User-Agent": "open-meeting-notes"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            text = resp.read().decode("utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[calendar] fetch failed for {url[:60]}...: {exc}", flush=True)
+        return None
+    with _cal_lock:
+        _cal_cache[url] = (now, text)
+    return text
+
+
+def _to_utc(dt):
+    """Normalize a DTSTART/DTEND value to an aware UTC datetime, or None for
+    all-day (date-only) events, which we don't prompt on."""
+    if isinstance(dt, datetime):
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.now().astimezone().tzinfo)
+        return dt.astimezone(timezone.utc)
+    return None  # date-only (all-day) — ignore
+
+
+def current_calendar_event() -> dict | None:
+    """The timed calendar event happening right now (within CALENDAR_LEAD of its
+    start), across every configured ICS feed. Returns {id, title, start, end} or
+    None. Recurring events (standups etc.) are expanded correctly."""
+    if not CALENDAR_ICS:
+        return None
+    try:
+        import recurring_ical_events
+        from icalendar import Calendar
+    except Exception as exc:  # noqa: BLE001
+        print(f"[calendar] libraries unavailable: {exc}", flush=True)
+        return None
+
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(hours=8)  # cover long meetings already running
+    window_end = now + timedelta(minutes=5)
+    best = None
+    for url in CALENDAR_ICS:
+        text = _fetch_ics(url)
+        if not text:
+            continue
+        try:
+            cal = Calendar.from_ical(text)
+            occurrences = recurring_ical_events.of(cal).between(window_start, window_end)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[calendar] parse failed: {exc}", flush=True)
+            continue
+        for ev in occurrences:
+            start = _to_utc(ev.get("DTSTART").dt if ev.get("DTSTART") else None)
+            end_field = ev.get("DTEND")
+            end = _to_utc(end_field.dt) if end_field else None
+            if start is None:
+                continue
+            if end is None:
+                end = start + timedelta(hours=1)
+            # "happening now": within LEAD seconds before start, until it ends.
+            if (start - timedelta(seconds=CALENDAR_LEAD)) <= now <= end:
+                uid = str(ev.get("UID") or ev.get("SUMMARY") or "event")
+                title = str(ev.get("SUMMARY") or "Møde").strip()
+                cand = {
+                    "id": f"{uid}@{start.isoformat()}",
+                    "title": title,
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                }
+                # Prefer the most recently started active meeting.
+                if best is None or start > datetime.fromisoformat(best["start"]):
+                    best = cand
+    return best
 
 
 # --- notes prompt + provider seam -------------------------------------------
@@ -540,6 +651,16 @@ async def wake():
 async def sleep():
     await run_in_threadpool(unload_model)
     return status_payload()
+
+
+@app.get("/calendar/now")
+def calendar_now():
+    """The meeting happening right now per the configured ICS feed(s), or null.
+    The extension polls this to prompt recording of physical meetings."""
+    try:
+        return {"ok": True, "configured": bool(CALENDAR_ICS), "event": current_calendar_event()}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "configured": bool(CALENDAR_ICS), "event": None, "error": str(exc)}
 
 
 @app.get("/glossary")
@@ -769,6 +890,7 @@ async def ingest(
 if __name__ == "__main__":
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"meeting-notes server: engine={ENGINE} model={MODEL} lang={DEFAULT_LANG}")
+    print(f"calendar feeds: {len(CALENDAR_ICS)} configured (physical-meeting prompts)")
     print(f"output dir: {OUT_DIR}  | idle unload: {IDLE_TIMEOUT}s")
     print(f"listening on http://127.0.0.1:{PORT}  (POST /ingest, GET /status)")
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

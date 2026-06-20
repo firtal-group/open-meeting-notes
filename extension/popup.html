@@ -205,6 +205,7 @@
       </div>
 
       <button id="startBtn" class="primary">Start recording</button>
+      <button id="startMicBtn" class="primary" style="background: #0f766e; margin-top: 8px;">Optag fysisk møde (kun mikrofon)</button>
 
       <div id="result" class="result"></div>
       <div class="hint" id="hint"></div>
@@ -231,9 +232,20 @@
           <div class="s">Transcription language</div>
         </div>
         <select id="langSel">
-          <option value="en">English</option>
           <option value="da">Dansk</option>
+          <option value="en">English</option>
           <option value="">Auto-detect</option>
+        </select>
+      </div>
+
+      <div class="srow">
+        <div class="body">
+          <div class="t">Automatisk pop-up</div>
+          <div class="s">Spørg om optagelse når et møde starter</div>
+        </div>
+        <select id="autoPromptSel">
+          <option value="on">Til</option>
+          <option value="off">Fra</option>
         </select>
       </div>
 

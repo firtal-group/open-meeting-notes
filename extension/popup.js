@@ -34,6 +34,8 @@ const els = {
   startBtn: $("startBtn"),
   result: $("result"),
   hint: $("hint"),
+  startMicBtn: $("startMicBtn"),
+  autoPromptSel: $("autoPromptSel"),
   langSel: $("langSel"),
   langInfo: $("langInfo"),
   modelName: $("modelName"),
@@ -50,8 +52,9 @@ let seenDone = null; // folder name already shown as "done"
 let currentView = "main"; // main | settings | history
 
 document.addEventListener("DOMContentLoaded", async () => {
-  const { lang, seenDone: sd } = await chrome.storage.local.get(["lang", "seenDone"]);
-  els.langSel.value = lang ?? "en";
+  const { lang, seenDone: sd, autoPrompt } = await chrome.storage.local.get(["lang", "seenDone", "autoPrompt"]);
+  els.langSel.value = lang ?? "da";
+  els.autoPromptSel.value = autoPrompt === false ? "off" : "on";
   seenDone = sd || null;
   updateLangInfo();
 
@@ -315,6 +318,10 @@ els.langSel.addEventListener("change", () => {
   updateLangInfo();
 });
 
+els.autoPromptSel.addEventListener("change", () => {
+  chrome.storage.local.set({ autoPrompt: els.autoPromptSel.value !== "off" });
+});
+
 function langLabel(v) {
   return v === "da" ? "Dansk" : v === "" ? "Auto-detect" : "English";
 }
@@ -324,6 +331,7 @@ function updateLangInfo() {
 
 els.powerBtn.addEventListener("click", togglePower);
 els.startBtn.addEventListener("click", () => (recording ? stopRecording() : startRecording()));
+els.startMicBtn.addEventListener("click", () => (recording ? stopRecording() : startMicRecording()));
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === "RESULT_UI") {
@@ -370,6 +378,11 @@ async function render() {
     ? "Stopping…"
     : "Start recording";
   els.startBtn.disabled = uploading;
+
+  // The mic-only button only makes sense when idle; while recording the main
+  // button is the single Stop control, so hide the secondary one.
+  els.startMicBtn.classList.toggle("hidden", recording || uploading);
+  els.startMicBtn.disabled = uploading;
 
   const { recState } = await chrome.storage.local.get("recState");
   const up = recState?.lastUpload || null;
@@ -541,6 +554,41 @@ async function startRecording() {
   } else {
     els.hint.textContent = "Failed to start: " + (resp?.error || "unknown");
     els.startBtn.disabled = false;
+  }
+}
+
+// Physical meeting: record the microphone only — no tab to capture.
+async function startMicRecording() {
+  els.startMicBtn.disabled = true;
+  els.hint.textContent = "";
+
+  const state = await micState();
+  if (state !== "granted") {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("permission.html") });
+    els.hint.textContent =
+      "Åbnede en fane så du kan give adgang til mikrofonen (én gang). Klik Tillad der, åbn så denne igen og tryk på knappen.";
+    els.startMicBtn.disabled = false;
+    return;
+  }
+  showMicLabel();
+
+  const meta = {
+    title: els.title.value.trim() || "Fysisk møde",
+    attendees: [],
+    lang: els.langSel.value,
+  };
+
+  // streamId omitted -> the offscreen recorder runs in mic-only mode.
+  const resp = await chrome.runtime.sendMessage({ type: "START", streamId: null, meta, tabId: null });
+  if (resp?.ok) {
+    await clearUpload();
+    recording = true;
+    uploading = false;
+    els.hint.textContent = "";
+    render();
+  } else {
+    els.hint.textContent = "Kunne ikke starte: " + (resp?.error || "ukendt fejl");
+    els.startMicBtn.disabled = false;
   }
 }
 
