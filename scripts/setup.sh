@@ -150,6 +150,9 @@ render_plist() {
 import os, sys
 
 env = {
+    # Unbuffered so the server's startup banner + any error reach server.log
+    # immediately (launchd block-buffers stdout otherwise, hiding boot output).
+    "PYTHONUNBUFFERED": "1",
     "MEETING_NOTES_MODEL": os.environ["MEETING_NOTES_MODEL"],
     "MEETING_NOTES_LANG": os.environ["MEETING_NOTES_LANG"],
     "MEETING_NOTES_PORT": os.environ["MEETING_NOTES_PORT"],
