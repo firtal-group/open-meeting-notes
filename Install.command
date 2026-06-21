@@ -40,11 +40,19 @@ note "Sætter optage-serveren op (kører dansk som standard)…"
 chmod +x scripts/*.sh 2>/dev/null || true
 scripts/setup.sh --lang da || fail "Server-opsætningen fejlede. Send et screenshot af vinduet til Sara."
 
-# verify it answers
-if curl -s "http://127.0.0.1:8765/status" >/dev/null 2>&1; then
+# Wait for the server to answer. The very first launch resolves Python deps via
+# uv, which can take 1-2 minutes, so poll rather than checking once.
+note "Venter på at serveren starter (kan tage 1-2 min første gang)…"
+SERVER_UP=""
+for _ in $(seq 1 40); do
+  if curl -s "http://127.0.0.1:8765/status" >/dev/null 2>&1; then SERVER_UP="yes"; break; fi
+  sleep 3
+done
+if [ -n "$SERVER_UP" ]; then
   note "✅ Serveren kører."
 else
-  note "⚠️  Serveren svarer ikke endnu — den starter måske stadig. Tjek igen om lidt."
+  note "⚠️  Serveren er ikke oppe endnu. Den starter måske stadig i baggrunden —"
+  note "    åbn udvidelsen igen om et minut. Driller den, så send filen server.log til Sara."
 fi
 
 # --- 4. guide the Chrome extension step -------------------------------------
