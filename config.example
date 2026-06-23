@@ -11,11 +11,15 @@
 # HF repo for the MLX Whisper model.
 #   large-v3 (most accurate):  mlx-community/whisper-large-v3-mlx
 #   turbo (faster, lighter):   mlx-community/whisper-large-v3-turbo
+# large-v3 transcribes Danish very well and is the recommended model.
+# (An experimental Danish-finetuned "hviske" converter exists in
+# scripts/hf_whisper_to_mlx.py, but its MLX output is NOT yet validated —
+# do not use it as the default yet.)
 MEETING_NOTES_MODEL=mlx-community/whisper-large-v3-mlx
 
-# Default transcription language code (e.g. en, da, de, es). Empty = auto-detect.
-# Per-recording override comes from the extension's language selector.
-MEETING_NOTES_LANG=en
+# Default transcription language code (e.g. da, en, de, es). Empty = auto-detect.
+# Default is Danish. Per-recording override comes from the extension selector.
+MEETING_NOTES_LANG=da
 
 # Transcription backend. Only "mlx" (Apple Silicon) is implemented today; the
 # seam is here so a cross-platform engine can be added later.
@@ -27,6 +31,18 @@ MEETING_NOTES_PORT=8765
 
 # Seconds idle before the Whisper model auto-unloads from RAM (0 = never).
 MEETING_NOTES_IDLE=600
+
+# --- physical meeting prompts (calendar) ------------------------------------
+
+# Comma-separated iCal/ICS feed URL(s). When set, the extension prompts to record
+# whenever a calendar meeting starts — this is how PHYSICAL (in-person) meetings
+# are detected, since they have no browser tab. Leave empty to disable.
+#   Google Calendar: Settings > your calendar > "Secret address in iCal format"
+#   Outlook:         Calendar > Share > Publish > ICS link
+# MEETING_NOTES_CALENDAR_ICS=https://calendar.google.com/calendar/ical/.../basic.ics
+
+# Seconds before an event's start that it already counts as "happening now".
+MEETING_NOTES_CALENDAR_LEAD=120
 
 # --- notes generation -------------------------------------------------------
 

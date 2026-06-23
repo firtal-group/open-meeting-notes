@@ -1,9 +1,24 @@
 # open-meeting-notes
 
-Record any browser meeting (Google Meet, Microsoft Teams), transcribe it **locally**
-on your Mac, and turn the transcript into structured notes. Audio never leaves your
-machine for transcription. Notes can be generated fully locally too, or by a cloud
-model, or inside your coding agent.
+Record any meeting — online **or** physical — transcribe it **locally** on your Mac
+(Danish-first), and turn the transcript into structured notes. Audio never leaves
+your machine for transcription. Notes can be generated fully locally too, or by a
+cloud model, or inside your coding agent.
+
+> **This fork (Firtal) adds:**
+> - **Automatic pop-up** asking *"Skal jeg optage dette møde?"* when a meeting
+>   starts — for **online** meetings (Google Meet / Teams / Zoom web, detected from
+>   the tab) and **physical** meetings (detected from your calendar). One click in
+>   the notification starts recording.
+> - **Manual start of a physical meeting** (microphone-only) from the popup — no
+>   meeting tab needed.
+> - **Danish first**: default language is `da`, with a Danish biasing prompt and a
+>   glossary for company terms. (`large-v3` already transcribes Danish very well;
+>   a Danish-finetuned "hviske" model is included as an **experimental** converter
+>   but is not yet validated — see below.)
+> - A toggle to turn the automatic prompts off.
+>
+> See **[TESTGUIDE.md](TESTGUIDE.md)** for a 10-minute end-to-end test on a Mac.
 
 It is three small pieces:
 
@@ -12,6 +27,19 @@ It is three small pieces:
 - a **local Python server** (`uv` inline script) that transcribes with
   [MLX-Whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper),
 - a **notes step** that writes `notes.md` from the transcript.
+
+## Easiest install (double-click)
+
+Double-click **`Install.command`**. The first time, macOS Gatekeeper blocks the
+unsigned script — click **Done**, then open **System Settings → Privacy & Security**,
+scroll to the `Install.command` message and click **Open Anyway**, and run it again.
+(On macOS 15+ the old right-click → Open bypass no longer works.) For a signed,
+no-prompt installer the package would need Apple notarization.
+It installs `uv` + `ffmpeg`, sets up the always-on server
+(Danish by default), opens `chrome://extensions`, and shows the 3 remaining clicks
+to load the extension. Chrome blocks installing extensions outside the Web Store,
+so those 3 clicks (Developer mode → Load unpacked → pick `extension/`) can't be
+automated — everything else is done for you.
 
 ## Screenshots
 
@@ -66,8 +94,12 @@ manual steps at the end.
   With `ollama`/`anthropic`/`openai`, notes are written automatically as soon as the
   transcript is ready. With `claude-code`/`codex`, you run a command afterward (this
   also lets the agent enrich attendees from your calendar).
-- **Language** — default transcription language (e.g. `en`, `da`), or auto-detect.
-- **Whisper model** — `large-v3` (most accurate) or `turbo` (faster, lighter).
+- **Language** — default transcription language (defaults to `da`), or auto-detect.
+- **Whisper model** — `large-v3` (most accurate, **recommended for Danish**) or
+  `turbo` (faster, lighter). An experimental `hviske` (Danish-finetuned) converter
+  exists but its MLX conversion is **not yet validated** — stick with `large-v3`.
+- **Calendar feed** (optional) — an iCal/ICS URL so physical meetings trigger the
+  record pop-up. Pass `--calendar <ics-url>` to `setup.sh`.
 - **Always-on service** — install a `launchd` agent so the server is always running,
   or start it manually when you need it.
 

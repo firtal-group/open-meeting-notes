@@ -16,3 +16,11 @@
 # Products / projects / tools
 # GA4
 # Shopify
+
+# Firtal terms (starter list — Danish words Whisper tends to mishear)
+Firtal
+lagerstyring
+kvartalsregnskab
+EBITDA
+Helsebixen
+Made4men
